@@ -1,8 +1,38 @@
 # NetShield – Network Vulnerability Assessment & Penetration Testing (Network VAPT)
 
-**NetShield** is a defensive, security-hardened Network Vulnerability Assessment platform built for authorized localhost and isolated lab environments on Windows 11. It integrates **Nmap / python-nmap**, a **pure-Python safe TCP fallback**, **NVD CVE API v2.0 + curated CVE rules**, **SQLite**, **Flask + Waitress**, a **dark SOC dashboard**, and **PDF / CSV vulnerability reporting**.
+[![Live Preview](https://img.shields.io/badge/Live%20Preview-Open%20NetShield%20SOC-06b6d4?style=for-the-badge&logo=render&logoColor=white)](https://netshield-o7f8.onrender.com)
 
-> **Ethical Usage Notice:** NetShield is strictly restricted to `localhost` (`127.0.0.0/8`) and RFC1918 private lab networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, max `/24`). Public IPs, external domains, cloud metadata ranges (`169.254.0.0/16`), and destructive exploit modules are blocked by design.
+> **Live Demo:** [**Launch NetShield SOC Dashboard**](https://netshield-o7f8.onrender.com)
+> *(Deployed in **Cloud Sandbox Mode** locked strictly to `127.0.0.1` so public visitors can safely test live self-auditing without probing external or cloud internal networks. On Render's free tier, the first visit may take ~30–50s if the instance is waking from idle sleep.)*
+
+**NetShield** is a defensive, security-hardened Network Vulnerability Assessment platform built for authorized localhost and isolated lab environments. It integrates **Nmap / python-nmap**, a **pure-Python safe TCP fallback**, **NVD CVE API v2.0 + curated CVE rules**, **SQLite**, **Flask + Waitress**, an **interactive dark SOC dashboard**, and **PDF / CSV vulnerability reporting**.
+
+> **Ethical Usage Notice:** NetShield is strictly restricted to `localhost` (`127.0.0.0/8`) and RFC1918 private lab networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, max `/24`) in local lab mode, and strictly to `127.0.0.1` in Cloud Sandbox Mode. Public IPs, external domains, cloud metadata ranges (`169.254.0.0/16`), and destructive exploit modules are blocked by design.
+
+---
+
+## How NetShield Works (Step-by-Step Working Mechanism)
+
+1. **Authorization & Zero-Trust Scope Gate (`scanner/validators.py`):**
+   - Before running any scan, the operator must check the explicit authorization box (`authorization_confirmed`).
+   - Target input is stripped of shell/flag characters, parsed with Python `ipaddress.IPv4Network`, and checked against strict allowlists (`127.0.0.1` only in Cloud Sandbox Mode; loopback + RFC1918 up to `/24` in local lab mode). Public IPs, URLs, and `169.254.0.0/16` metadata addresses are blocked and logged as `TARGET_BLOCKED`.
+2. **Thread-Safe Orchestration (`scanner/orchestrator.py`):**
+   - A mutex lock (`_SCAN_EXECUTION_LOCK`) and per-IP sliding-window rate limiter prevent overlapping scans or scan-flood abuse.
+3. **Module 1 – Network Discovery (`scanner/network_discovery.py`):**
+   - Runs `nmap -sn` (or bounded safe TCP reachability probes if Nmap CLI is unavailable) to detect live hosts, hostnames, MAC/vendor info, and round-trip latency.
+4. **Module 2 – Port Scanning (`scanner/port_scanner.py`):**
+   - Runs non-privileged TCP Connect scans (`nmap -sT -Pn` or socket connect fallback) to classify ports as `open`, `closed`, or `filtered` and tags exposure categories (Web, Remote Admin, Database, Legacy Plaintext).
+5. **Module 3 – Service & Version Detection (`scanner/service_detection.py`):**
+   - Uses `nmap -sV` (or passive greeting / minimal HTTP `HEAD` banner reading) to identify running services, product names, and version numbers.
+6. **Modules 4, 5 & 8 – Evidence-First Vulnerability & Remediation Engine (`scanner/vulnerability_assessment.py`):**
+   - **Never marks a port vulnerable just because it is open.**
+   - Separates findings into three confidence tiers:
+     - **Confirmed Misconfiguration:** Verified unencrypted legacy protocols (e.g., Telnet or cleartext FTP confirmed by banner/probe).
+     - **Potential Risk (Version Match):** Matched only when **both** concrete `product` and `version` match curated CVE ranges or NVD API v2.0 entries (cached in SQLite).
+     - **Informational:** Open ports without confirmed misconfiguration or CVE version matches.
+   - Assigns severity (`Critical`, `High`, `Medium`, `Low`, `Informational`) with explicit justification and a 5-part remediation playbook (meaning, danger, impact, fix steps, verification steps).
+7. **SOC Dashboard & Hardened Exports (`app.py`, `templates/`, `reports/`):**
+   - Stores results in SQLite via parameterized queries, visualizes severity and top open ports on interactive HTML5 Canvas charts, and exports XML-escaped ReportLab **PDF reports** and CWE-1236 formula-safe **CSV files**.
 
 ---
 
@@ -10,8 +40,8 @@
 
 ```mermaid
 flowchart LR
-    U["Authorized Operator (127.0.0.1:5000)"] --> W["Flask / Waitress Web SOC UI"]
-    W --> V["Zero-Trust Validator (Allowlist + CSRF + Auth Gate)"]
+    U["Authorized Operator (Web SOC UI)"] --> W["Flask / Waitress WSGI + ProxyFix"]
+    W --> V["Zero-Trust Validator (Allowlist + CSRF + Rate Limit + Auth Gate)"]
     V --> O["Scan Orchestrator (Mutex + Audit Logger)"]
     O --> M1["Module 1: Network Discovery"]
     O --> M2["Module 2: Port Scanner"]
@@ -32,7 +62,7 @@ flowchart LR
 3. **Service Detection (`scanner/service_detection.py`)** – Fingerprints running services, product names, versions, and banner evidence.
 4. **Vulnerability Assessment (`scanner/vulnerability_assessment.py`)** – Maps verified product + version pairs to curated CVEs and NVD API v2.0 (never flags a port vulnerable merely because it is open).
 5. **Risk Classification & Remediation** – Classifies findings (`Critical`, `High`, `Medium`, `Low`, `Informational`), states confidence (`Confirmed Misconfiguration` vs `Potential Risk (Version Match)` vs `Informational`), and provides 5-part remediation & verification steps.
-6. **Dark SOC Dashboard (`templates/`, `static/`)** – 8-page dashboard with HTML5 Canvas charts, scan history, and audit log viewer.
+6. **Dark SOC Dashboard (`templates/`, `static/`)** – 8-page dashboard with interactive HTML5 Canvas charts, live table filters, scan history, and audit log viewer.
 7. **PDF & CSV Reporting (`reports/`)** – Professional multi-section ReportLab PDF reports and formula-injection-safe CSV exports.
 
 ---
@@ -41,7 +71,7 @@ flowchart LR
 
 - **Target Allowlist & SSRF Protection:** Strict IPv4 parsing blocking public IPs, URLs, external hostnames, `0.0.0.0/8`, `169.254.0.0/16`, and oversized CIDRs.
 - **No Shell Execution:** Zero `shell=True`, strict character allowlists, and fixed internal Nmap flag profiles.
-- **Web App Hardening:** Session-bound HMAC CSRF tokens, strict `Content-Security-Policy` (`default-src 'self'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, Jinja2 autoescaping, and zero `innerHTML` on untrusted banners.
+- **Web App Hardening:** Session-bound HMAC CSRF tokens, `Origin`/`Referer` validation, sliding-window rate limiting (`429`), strict `Content-Security-Policy` (`default-src 'self'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, Jinja2 autoescaping, and zero `innerHTML` on untrusted banners.
 - **Database & Export Safety:** Parameterized SQLite queries, CWE-117 log sanitization, ReportLab XML escaping, and CWE-1236 CSV formula escaping.
 
 ---
@@ -83,7 +113,7 @@ See [documentation/installation.md](documentation/installation.md) and [document
 > **NetShield – Network Vulnerability Assessment & Penetration Testing Platform (Python, Flask, Nmap, SQLite, ReportLab)**
 > - Built a modular defensive Network VAPT platform capable of authorized host discovery, TCP port state analysis, service/version fingerprinting, and automated CVE intelligence mapping via NVD API v2.0 with local SQLite caching.
 > - Engineered a strict zero-trust validation layer enforcing RFC1918/loopback target allowlisting, SSRF/cloud-metadata blocking, command-injection prevention, CSRF protection, strict CSP headers, and CWE-1236-safe CSV/PDF reporting.
-> - Designed a multi-page dark SOC dashboard with interactive HTML5 Canvas telemetry charts, confidence-separated risk scoring (`Confirmed Misconfiguration` vs `Potential Risk`), and 5-part remediation playbooks verified by 31+ automated `pytest` security and integration tests.
+> - Designed a multi-page dark SOC dashboard with interactive HTML5 Canvas telemetry charts, confidence-separated risk scoring (`Confirmed Misconfiguration` vs `Potential Risk`), and 5-part remediation playbooks verified by 38 automated `pytest` security and integration tests.
 
 ---
 
