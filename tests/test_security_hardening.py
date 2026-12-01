@@ -190,3 +190,64 @@ def test_source_files_contain_no_hardcoded_secrets_or_shell_true():
         assert not re.search(r'(?i)(api_key|password|secret_key)\s*=\s*["\'][A-Za-z0-9+/=_-]{12,}["\']', content), (
             f"Potential hardcoded credential in {py_file}"
         )
+
+
+def test_healthz_and_public_demo_mode_sandbox_restrictions(tmp_path):
+    app = create_app(
+        {
+            "TESTING": False,
+            "PUBLIC_DEMO_MODE": True,
+            "TRUST_PROXY": True,
+            "SESSION_COOKIE_SECURE": False,
+            "DATABASE_PATH": str(tmp_path / "cloud_demo.db"),
+            "AUDIT_LOG_PATH": str(tmp_path / "cloud_audit.log"),
+        }
+    )
+    with app.test_client() as client:
+        health = client.get("/healthz")
+        assert health.status_code == 200
+        assert health.get_json() == {"status": "ok"}
+
+        home = client.get("/")
+        assert home.status_code == 200
+        assert b"Cloud Sandbox: 127.0.0.1 Only" in home.data
+        assert b"demo-sandbox.local" in client.get("/discovery").data
+
+        match = re.search(rb'<meta name="csrf-token" content="([^"]+)"', home.data)
+        assert match is not None
+        csrf = match.group(1).decode("utf-8")
+
+        # RFC1918 cloud internal targets must be blocked in Public Demo Mode even with Proxy HTTPS
+        for blocked_ip in ("10.0.0.1", "172.16.0.5", "192.168.1.1", "127.0.0.0/24"):
+            resp = client.post(
+                "/api/scan",
+                headers={
+                    "X-CSRF-Token": csrf,
+                    "X-Forwarded-Proto": "https",
+                    "X-Forwarded-Host": "netshield.example.com",
+                    "Origin": "https://netshield.example.com",
+                },
+                json={
+                    "target": blocked_ip,
+                    "ports": "80",
+                    "scan_type": "port_scan",
+                    "authorization_confirmed": True,
+                },
+            )
+            assert resp.status_code == 400
+            assert "Cloud Demo Sandbox Mode" in resp.get_json()["error"]
+
+        # Deletion must be blocked in Public Demo Mode
+        del_resp = client.post(
+            "/history/1/delete",
+            data={"csrf_token": csrf},
+            headers={
+                "X-Forwarded-Proto": "https",
+                "X-Forwarded-Host": "netshield.example.com",
+                "Origin": "https://netshield.example.com",
+            },
+            follow_redirects=True,
+        )
+        assert del_resp.status_code == 200
+        assert b"disabled in Public Cloud Demo Mode" in del_resp.data
+        assert b"127.0.0.1" in client.get("/history").data

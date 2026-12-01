@@ -67,6 +67,9 @@
           <h1>{% block page_heading %}Security Operations Dashboard{% endblock %}</h1>
         </div>
         <div class="topbar-actions">
+          {% if public_demo_mode %}
+            <span class="status-pill warn"><span class="pulse-dot"></span>Cloud Sandbox: 127.0.0.1 Only</span>
+          {% endif %}
           {% if nmap_status.available %}
             <span class="status-pill ok"><span class="pulse-dot"></span>Engine: Nmap {{ nmap_status.version }}</span>
           {% else %}

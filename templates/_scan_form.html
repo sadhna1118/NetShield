@@ -1,7 +1,11 @@
 <section class="card">
   <div class="card-header">
     <h2 class="card-title">{{ form_title | default("Launch Authorized Lab Scan") }}</h2>
-    <span class="muted">Allowed scope: localhost / 127.0.0.0/8 / RFC1918 lab ranges (max /24)</span>
+    {% if public_demo_mode %}
+      <span class="muted">Cloud Sandbox Active: restricted strictly to localhost / 127.0.0.1</span>
+    {% else %}
+      <span class="muted">Allowed scope: localhost / 127.0.0.0/8 / RFC1918 lab ranges (max /24)</span>
+    {% endif %}
   </div>
 
   <form class="scan-launch-form" method="post" action="{{ url_for('run_scan_form') }}">
@@ -17,8 +21,10 @@
           <span class="chip-label">Quick target:</span>
           <button type="button" class="chip-btn" data-fill-target="127.0.0.1">127.0.0.1</button>
           <button type="button" class="chip-btn" data-fill-target="localhost">localhost</button>
-          <button type="button" class="chip-btn" data-fill-target="192.168.1.0/24">192.168.1.0/24</button>
-          <button type="button" class="chip-btn" data-fill-target="192.168.56.0/24">192.168.56.0/24</button>
+          {% if not public_demo_mode %}
+            <button type="button" class="chip-btn" data-fill-target="192.168.1.0/24">192.168.1.0/24</button>
+            <button type="button" class="chip-btn" data-fill-target="192.168.56.0/24">192.168.56.0/24</button>
+          {% endif %}
         </div>
       </div>
 

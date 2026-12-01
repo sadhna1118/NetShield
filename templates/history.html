@@ -48,10 +48,12 @@
                 {% if scan.status == 'completed' %}
                   <a class="btn btn-outline btn-sm" href="{{ url_for('download_pdf_report', scan_id=scan.id) }}">PDF</a>
                 {% endif %}
-                <form class="inline-form delete-scan-form" data-scan-label="Scan #{{ scan.id }} ({{ scan.normalized_target }})" method="post" action="{{ url_for('delete_scan', scan_id=scan.id) }}">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button class="btn btn-danger btn-sm" type="submit">Delete</button>
-                </form>
+                {% if not public_demo_mode %}
+                  <form class="inline-form delete-scan-form" data-scan-label="Scan #{{ scan.id }} ({{ scan.normalized_target }})" method="post" action="{{ url_for('delete_scan', scan_id=scan.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                  </form>
+                {% endif %}
               </td>
             </tr>
           {% else %}

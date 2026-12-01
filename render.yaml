@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: netshield-vapt
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /healthz
+    envVars:
+      - key: NETSHIELD_SECRET_KEY
+        generateValue: true
+      - key: NETSHIELD_PUBLIC_MODE
+        value: "1"
+      - key: NETSHIELD_TRUST_PROXY
+        value: "1"
+      - key: NETSHIELD_HTTPS
+        value: "1"

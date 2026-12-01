@@ -40,6 +40,7 @@ def execute_authorized_scan(
     scan_type: str | None,
     authorization_confirmed: object,
     enable_nvd_lookup: bool = config.ENABLE_NVD_LOOKUP_DEFAULT,
+    public_demo_mode: bool | None = None,
     actor: str = "local-operator",
     db_path: str | Path | None = None,
 ) -> dict[str, Any]:
@@ -47,7 +48,7 @@ def execute_authorized_scan(
     try:
         require_authorization(authorization_confirmed)
         validated_type = validate_scan_type(scan_type)
-        target_spec = validate_target(raw_target)
+        target_spec = validate_target(raw_target, public_demo_mode=public_demo_mode)
         port_spec = validate_port_spec(raw_ports)
     except ValidationError as exc:
         record_audit_event(

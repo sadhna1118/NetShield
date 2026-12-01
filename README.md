@@ -64,6 +64,16 @@ python -m pytest -v
 python serve.py
 ```
 
+---
+
+## Free Cloud Deployment (Render.com)
+
+NetShield includes a hardened [Dockerfile](Dockerfile) (non-root container with Nmap preinstalled) and [render.yaml](render.yaml) Blueprint for free-tier deployment on Render:
+
+- **Cloud Sandbox Safety:** `NETSHIELD_PUBLIC_MODE=1` locks scanning strictly to `127.0.0.1` / `localhost` so public visitors cannot scan cloud provider internal networks (`10/8`, `172.16/12`, `192.168/16`), disables scan deletion, and seeds a safe sample baseline on startup.
+- **Reverse Proxy Hardening:** `NETSHIELD_TRUST_PROXY=1` enables Werkzeug `ProxyFix` for accurate per-client rate limiting and HTTPS `Origin` / `Referer` validation.
+- **Health Check:** `/healthz` returns HTTP `200`.
+
 See [documentation/installation.md](documentation/installation.md) and [documentation/methodology.md](documentation/methodology.md) for detailed instructions.
 
 ---

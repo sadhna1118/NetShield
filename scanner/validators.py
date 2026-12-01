@@ -83,8 +83,15 @@ def _is_address_in_allowed_lab(addr: ipaddress.IPv4Address) -> bool:
     return any(addr in allowed for allowed in config.ALLOWED_LAB_NETWORKS)
 
 
-def validate_target(raw_target: str | None) -> TargetSpec:
+def validate_target(
+    raw_target: str | None,
+    *,
+    public_demo_mode: bool | None = None,
+) -> TargetSpec:
     """Validate and restrict target strictly to loopback or RFC1918 lab ranges."""
+    demo_mode = (
+        config.is_public_demo_mode() if public_demo_mode is None else bool(public_demo_mode)
+    )
     candidate = (raw_target or "").strip()
     if not candidate:
         candidate = config.DEFAULT_TARGET
@@ -114,6 +121,12 @@ def validate_target(raw_target: str | None) -> TargetSpec:
 
     if not isinstance(network, ipaddress.IPv4Network):
         raise ValidationError("Only IPv4 loopback and RFC1918 private lab targets are supported.")
+
+    if demo_mode and str(network) != "127.0.0.1/32":
+        raise ValidationError(
+            "Cloud Demo Sandbox Mode is active: only '127.0.0.1' / 'localhost' self-checks "
+            "are allowed on public hosting to prevent scanning cloud provider internal networks."
+        )
 
     if network.num_addresses > config.MAX_CIDR_HOSTS:
         raise ValidationError(

@@ -78,19 +78,40 @@ NVD_CACHE_TTL_HOURS = 24
 ENABLE_NVD_LOOKUP_DEFAULT = True
 
 
+IS_RENDER = os.environ.get("RENDER", "").strip().lower() == "true"
+
+
+def is_public_demo_mode() -> bool:
+    """Return True when deployed publicly so scanning locks strictly to 127.0.0.1."""
+    default_val = "1" if IS_RENDER else "0"
+    return os.environ.get("NETSHIELD_PUBLIC_MODE", default_val).strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
 class Config:
     """Flask application configuration with strict secure defaults."""
 
     APP_NAME = "NetShield"
     APP_VERSION = "1.0.0"
     SECRET_KEY = load_or_create_secret_key()
-    HOST = os.environ.get("NETSHIELD_HOST", "127.0.0.1")
-    PORT = int(os.environ.get("NETSHIELD_PORT", "5000"))
+    HOST = os.environ.get("NETSHIELD_HOST") or ("0.0.0.0" if IS_RENDER else "127.0.0.1")
+    PORT = int(os.environ.get("PORT") or os.environ.get("NETSHIELD_PORT") or "5000")
     DEBUG = False
+    PUBLIC_DEMO_MODE = is_public_demo_mode()
+    TRUST_PROXY = os.environ.get("NETSHIELD_TRUST_PROXY", "1" if IS_RENDER else "0").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
-    SESSION_COOKIE_SECURE = os.environ.get("NETSHIELD_HTTPS", "0") == "1"
+    SESSION_COOKIE_SECURE = os.environ.get("NETSHIELD_HTTPS", "1" if IS_RENDER else "0") == "1"
     MAX_CONTENT_LENGTH = 1 * 1024 * 1024  # 1 MB request limit
     PROPAGATE_EXCEPTIONS = False
     SCAN_RATE_LIMIT_COUNT = 15

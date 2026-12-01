@@ -15,6 +15,6 @@ if __name__ == "__main__":
         app,
         host=config.Config.HOST,
         port=config.Config.PORT,
-        threads=4,
+        threads=6,
         ident="NetShield",
     )

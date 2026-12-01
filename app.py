@@ -23,15 +23,19 @@ from flask import (
     session,
     url_for,
 )
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import config
 from database.db import init_db
 from database.models import (
+    complete_scan_record,
+    create_scan_record,
     delete_scan_record,
     get_dashboard_metrics,
     get_scan_detail,
     list_scans,
     record_audit_event,
+    save_scan_findings,
 )
 from reports.csv_exporter import generate_csv_report_bytes
 from reports.pdf_generator import generate_pdf_report_bytes
@@ -92,6 +96,89 @@ def _parse_bool(value: Any, default: bool = False) -> bool:
     return default
 
 
+def _seed_public_demo_baseline(db_path: str) -> None:
+    """Seed one transparent sample baseline scan when starting fresh in Public Demo Mode."""
+    if list_scans(limit=1, db_path=db_path):
+        return
+
+    scan_id = create_scan_record(
+        scan_type="full_vapt",
+        target_input="127.0.0.1",
+        normalized_target="127.0.0.1",
+        scope_label="Sample Lab Baseline (Demo Mode)",
+        port_spec="common",
+        engine_used="demo_baseline",
+        authorization_confirmed=True,
+        authorized_by="demo-seed",
+        db_path=db_path,
+    )
+    hosts = [
+        {
+            "ip_address": "127.0.0.1",
+            "hostname": "demo-sandbox.local",
+            "mac_address": "",
+            "vendor": "Cloud Sandbox Loopback",
+            "status": "up",
+            "latency_ms": 0.3,
+            "os_guess": "Linux Container",
+        }
+    ]
+    ports = [
+        {
+            "ip_address": "127.0.0.1",
+            "port_number": 22,
+            "protocol": "tcp",
+            "state": "open",
+            "service_name": "ssh",
+            "product": "OpenSSH",
+            "version": "8.9p1",
+            "extra_info": "demo-sample",
+            "banner": "SSH-2.0-OpenSSH_8.9p1",
+            "exposure_category": "Remote Administration",
+            "risk_note": "SSH remote shell; verify patch status and key-based authentication.",
+        },
+        {
+            "ip_address": "127.0.0.1",
+            "port_number": 80,
+            "protocol": "tcp",
+            "state": "open",
+            "service_name": "http",
+            "product": "nginx",
+            "version": "1.24.0",
+            "extra_info": "demo-sample",
+            "banner": "Server: nginx/1.24.0",
+            "exposure_category": "Web Application",
+            "risk_note": "Web service port; verify TLS configuration and server patch version.",
+        },
+        {
+            "ip_address": "127.0.0.1",
+            "port_number": 5000,
+            "protocol": "tcp",
+            "state": "open",
+            "service_name": "http",
+            "product": "NetShield",
+            "version": "1.0.0",
+            "extra_info": "demo-sample",
+            "banner": "Server: NetShield",
+            "exposure_category": "Web / Dev Service",
+            "risk_note": "Active NetShield SOC web application listener.",
+        },
+    ]
+    from scanner.vulnerability_assessment import assess_vulnerabilities
+
+    vulns = assess_vulnerabilities(ports, enable_nvd_lookup=False, db_path=db_path)
+    summary = save_scan_findings(scan_id, hosts, ports, vulns, db_path=db_path)
+    summary["engine_used"] = "demo_baseline"
+    complete_scan_record(scan_id, status="completed", summary=summary, db_path=db_path)
+    record_audit_event(
+        "DEMO_SEEDED",
+        "Initialized sample lab baseline scan for Public Cloud Demo Mode.",
+        target="127.0.0.1",
+        actor="system",
+        db_path=db_path,
+    )
+
+
 def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     """Create and configure the hardened NetShield Flask application."""
     app = Flask(__name__)
@@ -99,10 +186,16 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     if test_config:
         app.config.update(test_config)
 
+    if app.config.get("TRUST_PROXY"):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
     # Ensure runtime directories and SQLite tables exist.
     Path(app.config["DATABASE_PATH"]).parent.mkdir(parents=True, exist_ok=True)
     Path(app.config["AUDIT_LOG_PATH"]).parent.mkdir(parents=True, exist_ok=True)
     init_db(app.config["DATABASE_PATH"])
+
+    if app.config.get("PUBLIC_DEMO_MODE") and not app.config.get("TESTING"):
+        _seed_public_demo_baseline(app.config["DATABASE_PATH"])
 
     # Per-app sliding-window rate limiter state for scan endpoints.
     rate_lock = threading.Lock()
@@ -139,6 +232,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             "csrf_token": _get_or_create_csrf_token,
             "nmap_status": safe_status,
             "default_target": config.DEFAULT_TARGET,
+            "public_demo_mode": bool(app.config.get("PUBLIC_DEMO_MODE", False)),
         }
 
     @app.before_request
@@ -185,6 +279,10 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         if raw.isdigit():
             return int(raw)
         return None
+
+    @app.get("/healthz")
+    def healthz() -> tuple[Response, int]:
+        return jsonify({"status": "ok"}), 200
 
     # ------------------------------------------------------------------
     # 8 Required UI Pages
@@ -301,6 +399,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 scan_type=request.form.get("scan_type"),
                 authorization_confirmed=request.form.get("authorization_confirmed"),
                 enable_nvd_lookup=request.form.get("enable_nvd") == "on",
+                public_demo_mode=bool(app.config.get("PUBLIC_DEMO_MODE", False)),
                 db_path=app.config["DATABASE_PATH"],
             )
             flash(
@@ -341,6 +440,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
                 scan_type=raw_json.get("scan_type"),
                 authorization_confirmed=raw_json.get("authorization_confirmed"),
                 enable_nvd_lookup=_parse_bool(raw_json.get("enable_nvd"), default=True),
+                public_demo_mode=bool(app.config.get("PUBLIC_DEMO_MODE", False)),
                 db_path=app.config["DATABASE_PATH"],
             )
             return jsonify({"status": "ok", "scan": detail}), 200
@@ -376,6 +476,15 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
     @app.post("/history/<int:scan_id>/delete")
     def delete_scan(scan_id: int) -> Response:
+        if app.config.get("PUBLIC_DEMO_MODE"):
+            record_audit_event(
+                "DELETE_BLOCKED",
+                f"Blocked deletion of scan #{scan_id} in Public Demo Mode.",
+                db_path=app.config["DATABASE_PATH"],
+            )
+            flash("Deleting scan history is disabled in Public Cloud Demo Mode.", "warning")
+            return redirect(url_for("history_page"))
+
         deleted = delete_scan_record(scan_id, db_path=app.config["DATABASE_PATH"])
         if deleted:
             record_audit_event(

@@ -1,0 +1,13 @@
+.git
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.netshield_secret
+*.db
+*.sqlite
+*.sqlite3
+logs/
+reports/generated/
+.vscode
