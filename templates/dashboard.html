@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – {{ app_name }}{% endblock %}
+{% block page_heading %}Security Operations Dashboard{% endblock %}
+
+{% block content %}
+  {% with form_title="Quick Authorized Scan", next_page="dashboard", preset_scan_type="full_vapt" %}
+    {% include "_scan_form.html" %}
+  {% endwith %}
+
+  {% set s = metrics.summary %}
+  {% set sev = metrics.severity_counts %}
+  {% set selected = metrics.selected_scan %}
+
+  {% if metrics.scans %}
+    <div class="table-toolbar">
+      <div class="muted">
+        {% if selected %}
+          Viewing <strong>Scan #{{ selected.id }}</strong> on <span class="mono">{{ selected.normalized_target }}</span>
+          ({{ selected.started_at }})
+        {% endif %}
+      </div>
+      <div class="form-group">
+        <select class="form-select mono" id="scanSwitcher" aria-label="Switch active scan">
+          {% for scan in metrics.scans %}
+            <option value="{{ scan.id }}" {% if selected and selected.id == scan.id %}selected{% endif %}>
+              Scan #{{ scan.id }} — {{ scan.normalized_target }} ({{ scan.scan_type }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  {% endif %}
+
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Active Hosts Discovered</div>
+      <div class="kpi-value">{{ s.get('active_hosts', 0) }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Open Ports</div>
+      <div class="kpi-value">{{ s.get('open_ports', 0) }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Services Detected</div>
+      <div class="kpi-value">{{ s.get('services_detected', 0) }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Actionable Findings</div>
+      <div class="kpi-value">{{ s.get('actionable_findings', 0) }}</div>
+    </div>
+    <div class="kpi-card kpi-critical">
+      <div class="kpi-label">Critical</div>
+      <div class="kpi-value">{{ sev.get('Critical', 0) }}</div>
+    </div>
+    <div class="kpi-card kpi-high">
+      <div class="kpi-label">High</div>
+      <div class="kpi-value">{{ sev.get('High', 0) }}</div>
+    </div>
+    <div class="kpi-card kpi-medium">
+      <div class="kpi-label">Medium</div>
+      <div class="kpi-value">{{ sev.get('Medium', 0) }}</div>
+    </div>
+    <div class="kpi-card kpi-low">
+      <div class="kpi-label">Low / Info</div>
+      <div class="kpi-value">{{ sev.get('Low', 0) }} / {{ sev.get('Informational', 0) }}</div>
+    </div>
+  </section>
+
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Findings Severity Distribution</h2>
+        {% if selected %}<span class="muted mono">Hover slice for count</span>{% endif %}
+      </div>
+      <div class="chart-box">
+        <canvas class="chart-canvas" id="severityChart" width="250" height="225" data-scan-id="{{ selected.id if selected else '' }}"></canvas>
+        <div class="chart-legend">
+          <span><span class="legend-dot dot-critical"></span>Critical</span>
+          <span><span class="legend-dot dot-high"></span>High</span>
+          <span><span class="legend-dot dot-medium"></span>Medium</span>
+          <span><span class="legend-dot dot-low"></span>Low</span>
+          <span><span class="legend-dot dot-info"></span>Info</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Top Open Ports &amp; Exposed Services</h2>
+        <span class="muted mono">Live Port Telemetry</span>
+      </div>
+      <div class="chart-box">
+        <canvas class="chart-canvas" id="portsChart" width="460" height="240" data-scan-id="{{ selected.id if selected else '' }}"></canvas>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Security Assessment Summary</h2>
+      {% if selected %}
+        <div>
+          <a class="btn btn-primary btn-sm" href="{{ url_for('download_pdf_report', scan_id=selected.id) }}">Download PDF Report</a>
+          <a class="btn btn-outline btn-sm" href="{{ url_for('download_csv_report', scan_id=selected.id) }}">Export CSV</a>
+        </div>
+      {% endif %}
+    </div>
+    {% if selected %}
+      <p>
+        Latest selected assessment: <strong>Scan #{{ selected.id }}</strong> on
+        <span class="mono">{{ selected.normalized_target }}</span> ({{ selected.scope_label }})
+        using <span class="mono">{{ selected.engine_used }}</span>.
+        Found <strong>{{ s.get('active_hosts', 0) }}</strong> active host(s),
+        <strong>{{ s.get('open_ports', 0) }}</strong> open port(s), and
+        <strong>{{ s.get('actionable_findings', 0) }}</strong> actionable risk(s)
+        alongside <strong>{{ sev.get('Informational', 0) }}</strong> informational port observation(s).
+      </p>
+      <p class="muted">
+        Ethical Principle: Open ports without verified service misconfiguration or CVE version evidence are reported strictly as Informational.
+      </p>
+    {% else %}
+      <p class="muted">No scans executed yet. Confirm authorization above and click a quick target chip (<span class="mono">127.0.0.1</span>) to populate your SOC dashboard.</p>
+    {% endif %}
+  </section>
+
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Recent Scan History</h2>
+        <a class="btn btn-outline btn-sm" href="{{ url_for('history_page') }}">View All</a>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Target</th>
+              <th>Type</th>
+              <th>Status</th>
+              <th>Open Ports</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for scan in metrics.scans[:6] %}
+              <tr>
+                <td class="mono">#{{ scan.id }}</td>
+                <td class="mono">{{ scan.normalized_target }}</td>
+                <td>{{ scan.scan_type }}</td>
+                <td><span class="badge badge-{{ 'open' if scan.status == 'completed' else 'closed' }}">{{ scan.status }}</span></td>
+                <td>{{ scan.summary.get('open_ports', 0) }}</td>
+                <td><a class="btn btn-outline btn-sm" href="{{ url_for('dashboard', scan_id=scan.id) }}">Inspect</a></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="6" class="muted">No scan history yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Security Audit Log</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time (UTC)</th>
+              <th>Event</th>
+              <th>Message</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in metrics.audit_logs[:6] %}
+              <tr>
+                <td class="mono">{{ log.timestamp }}</td>
+                <td><span class="badge badge-informational">{{ log.event_type }}</span></td>
+                <td>{{ log.message }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="3" class="muted">No audit events recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+{% endblock %}

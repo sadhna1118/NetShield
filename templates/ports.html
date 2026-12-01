@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Port Scanner – {{ app_name }}{% endblock %}
+{% block page_heading %}Module 2: Port Scanner{% endblock %}
+
+{% block content %}
+  {% with form_title="Scan Authorized Target Ports", next_page="ports_page", preset_scan_type="port_scan" %}
+    {% include "_scan_form.html" %}
+  {% endwith %}
+
+  {% set selected = metrics.selected_scan %}
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Port Exposure Matrix (Open / Closed / Filtered)</h2>
+      {% if selected %}
+        <span class="muted mono">Scan #{{ selected.id }} | Target: {{ selected.normalized_target }}</span>
+      {% endif %}
+    </div>
+
+    <div class="table-toolbar">
+      <input type="search" class="form-control search-input" data-table-search="portsTable" placeholder="Search port, service, or exposure category...">
+      <div class="filter-pills">
+        <button type="button" class="filter-pill active" data-state-filter-group="portsTable" data-state-value="ALL">All</button>
+        <button type="button" class="filter-pill" data-state-filter-group="portsTable" data-state-value="open">Open</button>
+        <button type="button" class="filter-pill" data-state-filter-group="portsTable" data-state-value="closed">Closed</button>
+        <button type="button" class="filter-pill" data-state-filter-group="portsTable" data-state-value="filtered">Filtered</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table id="portsTable">
+        <thead>
+          <tr>
+            <th>Host IP</th>
+            <th>Port / Proto</th>
+            <th>State</th>
+            <th>Service Hint</th>
+            <th>Exposure Category</th>
+            <th>Security Context</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if selected and selected.ports %}
+            {% for p in selected.ports %}
+              <tr class="filterable-row" data-row-state="{{ p.state }}">
+                <td class="mono">{{ p.ip_address }}</td>
+                <td class="mono">{{ p.port_number }}/{{ p.protocol }}</td>
+                <td><span class="badge badge-{{ p.state }}">{{ p.state }}</span></td>
+                <td>{{ p.service_name or '-' }}</td>
+                <td>{{ p.exposure_category }}</td>
+                <td class="muted">{{ p.risk_note }}</td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="6" class="muted">Run a Port Scan or Full VAPT scan to inspect port states.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

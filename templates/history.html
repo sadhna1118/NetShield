@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Scan History – {{ app_name }}{% endblock %}
+{% block page_heading %}Scan History &amp; Security Audit Trail{% endblock %}
+
+{% block content %}
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Authorized Scan History</h2>
+    </div>
+
+    <div class="table-toolbar">
+      <input type="search" class="form-control search-input" data-table-search="historyTable" placeholder="Search scan history by target, type, or engine...">
+    </div>
+
+    <div class="table-wrap">
+      <table id="historyTable">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Started (UTC)</th>
+            <th>Target &amp; Scope</th>
+            <th>Type</th>
+            <th>Engine</th>
+            <th>Status</th>
+            <th>Hosts / Open Ports / Actionable</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for scan in scans %}
+            <tr class="filterable-row" data-row-state="{{ scan.status }}">
+              <td class="mono">#{{ scan.id }}</td>
+              <td class="mono">{{ scan.started_at }}</td>
+              <td>
+                <div class="mono">{{ scan.normalized_target }}</div>
+                <div class="muted">{{ scan.scope_label }}</div>
+              </td>
+              <td>{{ scan.scan_type }}</td>
+              <td class="mono">{{ scan.engine_used }}</td>
+              <td><span class="badge badge-{{ 'open' if scan.status == 'completed' else 'closed' }}">{{ scan.status }}</span></td>
+              <td class="mono">
+                {{ scan.summary.get('active_hosts', 0) }} /
+                {{ scan.summary.get('open_ports', 0) }} /
+                {{ scan.summary.get('actionable_findings', 0) }}
+              </td>
+              <td>
+                <a class="btn btn-outline btn-sm" href="{{ url_for('dashboard', scan_id=scan.id) }}">View</a>
+                {% if scan.status == 'completed' %}
+                  <a class="btn btn-outline btn-sm" href="{{ url_for('download_pdf_report', scan_id=scan.id) }}">PDF</a>
+                {% endif %}
+                <form class="inline-form delete-scan-form" data-scan-label="Scan #{{ scan.id }} ({{ scan.normalized_target }})" method="post" action="{{ url_for('delete_scan', scan_id=scan.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                </form>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="8" class="muted">No scans recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Security Audit Log (Including Blocked Target Attempts)</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Timestamp (UTC)</th>
+            <th>Event Type</th>
+            <th>Target</th>
+            <th>Actor</th>
+            <th>Message</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in audit_logs %}
+            <tr>
+              <td class="mono">{{ log.timestamp }}</td>
+              <td><span class="badge badge-informational">{{ log.event_type }}</span></td>
+              <td class="mono">{{ log.target or '-' }}</td>
+              <td class="mono">{{ log.actor }}</td>
+              <td>{{ log.message }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="muted">No audit records yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

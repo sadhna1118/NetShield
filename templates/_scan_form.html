@@ -1,0 +1,84 @@
+<section class="card">
+  <div class="card-header">
+    <h2 class="card-title">{{ form_title | default("Launch Authorized Lab Scan") }}</h2>
+    <span class="muted">Allowed scope: localhost / 127.0.0.0/8 / RFC1918 lab ranges (max /24)</span>
+  </div>
+
+  <form class="scan-launch-form" method="post" action="{{ url_for('run_scan_form') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next_page" value="{{ next_page | default('dashboard') }}">
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="target">Authorized Target IP / CIDR</label>
+        <input class="form-control mono" id="target" name="target" type="text"
+               value="{{ default_target }}" placeholder="127.0.0.1 or 192.168.56.0/24" required>
+        <div class="chip-row">
+          <span class="chip-label">Quick target:</span>
+          <button type="button" class="chip-btn" data-fill-target="127.0.0.1">127.0.0.1</button>
+          <button type="button" class="chip-btn" data-fill-target="localhost">localhost</button>
+          <button type="button" class="chip-btn" data-fill-target="192.168.1.0/24">192.168.1.0/24</button>
+          <button type="button" class="chip-btn" data-fill-target="192.168.56.0/24">192.168.56.0/24</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="scan_type">Assessment Module</label>
+        <select class="form-select" id="scan_type" name="scan_type">
+          <option value="full_vapt" {% if preset_scan_type == 'full_vapt' %}selected{% endif %}>Full Network VAPT (Discovery + Ports + Services + CVE)</option>
+          <option value="discovery" {% if preset_scan_type == 'discovery' %}selected{% endif %}>Module 1: Network Discovery Only</option>
+          <option value="port_scan" {% if preset_scan_type == 'port_scan' %}selected{% endif %}>Module 2: Port Scanner</option>
+          <option value="service_detection" {% if preset_scan_type == 'service_detection' %}selected{% endif %}>Module 3: Service &amp; Version Detection</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="ports">Port Profile / Range</label>
+        <input class="form-control mono" id="ports" name="ports" type="text"
+               value="common" placeholder="common, web, database, or 22,80,443">
+        <div class="chip-row">
+          <span class="chip-label">Presets:</span>
+          <button type="button" class="chip-btn" data-fill-ports="common">common</button>
+          <button type="button" class="chip-btn" data-fill-ports="web">web</button>
+          <button type="button" class="chip-btn" data-fill-ports="database">database</button>
+          <button type="button" class="chip-btn" data-fill-ports="admin">admin</button>
+          <button type="button" class="chip-btn" data-fill-ports="1-1024">1-1024</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <button class="btn btn-primary" type="submit">Run Authorized Scan</button>
+      </div>
+    </div>
+
+    <div class="checkbox-row">
+      <input type="checkbox" id="authorization_confirmed" name="authorization_confirmed" value="on" required>
+      <label for="authorization_confirmed">
+        I confirm I own or hold explicit written authorization to assess this target lab system.
+      </label>
+    </div>
+
+    <div class="checkbox-row">
+      <input type="checkbox" id="enable_nvd" name="enable_nvd" value="on" checked>
+      <label for="enable_nvd">
+        Enable NVD API v2.0 CVE lookup when concrete product + version strings are detected.
+      </label>
+    </div>
+
+    <div class="alert alert-danger scan-inline-error hidden" role="alert"></div>
+
+    <div class="scan-progress-panel hidden" aria-live="polite">
+      <div class="progress-status-text muted">Running defensive assessment pipeline...</div>
+      <div class="progress-track">
+        <div class="progress-fill"></div>
+      </div>
+      <div class="stage-list">
+        <span class="stage-pill">1. Scope &amp; Auth Gate</span>
+        <span class="stage-pill">2. Host Discovery</span>
+        <span class="stage-pill">3. Port Probe</span>
+        <span class="stage-pill">4. Service Fingerprinting</span>
+        <span class="stage-pill">5. CVE &amp; Risk Engine</span>
+      </div>
+    </div>
+  </form>
+</section>

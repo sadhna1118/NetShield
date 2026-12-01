@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}About Project – {{ app_name }}{% endblock %}
+{% block page_heading %}About NetShield – Architecture, Ethics &amp; Security Controls{% endblock %}
+
+{% block content %}
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Project Mission &amp; Ethical Charter</h2>
+      </div>
+      <p>
+        <strong>NetShield</strong> is an educational and portfolio-grade Network Vulnerability Assessment
+        platform built with Python, Flask, Nmap / python-nmap, SQLite, and ReportLab.
+      </p>
+      <ul>
+        <li><strong>Strict Scope Lock:</strong> Only <span class="mono">127.0.0.0/8</span> (localhost) and RFC1918 private lab networks (<span class="mono">10/8</span>, <span class="mono">172.16/12</span>, <span class="mono">192.168/16</span>, max <span class="mono">/24</span>) are allowed.</li>
+        <li><strong>SSRF &amp; Public IP Prevention:</strong> Public IPs, external domains, <span class="mono">0.0.0.0/8</span>, and <span class="mono">169.254.0.0/16</span> cloud metadata ranges are rejected.</li>
+        <li><strong>Evidence-First Assessment:</strong> Never flags a port as vulnerable solely because it is open. Separates Confirmed Misconfigurations from Potential Version Matches and Informational items.</li>
+        <li><strong>Non-Exploitative:</strong> Executes zero destructive payloads or exploit modules.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Application Security Hardening Built In</h2>
+      </div>
+      <ul>
+        <li><strong>Zero Shell Injection:</strong> Strict character/CIDR validation and fixed Nmap flag profiles; no <span class="mono">shell=True</span>.</li>
+        <li><strong>CSRF &amp; XSS Defense:</strong> Session-bound HMAC-verified CSRF tokens, Jinja2 autoescaping, zero <span class="mono">innerHTML</span> on untrusted banners, and strict <span class="mono">Content-Security-Policy</span>.</li>
+        <li><strong>SQLite Parameterized Queries:</strong> 100% bound parameters (<span class="mono">?</span>) with foreign key cascade constraints.</li>
+        <li><strong>CSV &amp; PDF Hardening:</strong> CWE-1236 formula-injection escaping in CSV and XML entity escaping in ReportLab PDFs.</li>
+        <li><strong>Audit Logging:</strong> Rotating security audit log (<span class="mono">logs/netshield_audit.log</span>) with newline sanitization (CWE-117).</li>
+      </ul>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Windows 11 Nmap Engine Status</h2>
+    </div>
+    {% if nmap_status.available %}
+      <div class="alert alert-success">
+        Nmap engine is active! Detected <strong>Nmap {{ nmap_status.version }}</strong> on the host system.
+      </div>
+    {% else %}
+      <div class="alert alert-warning">
+        Nmap CLI is currently not installed on this Windows host, so NetShield is safely running in
+        <strong>Pure-Python Safe TCP Fallback Mode</strong>. To unlock full Nmap <span class="mono">-sV</span>
+        fingerprinting and host discovery, run in PowerShell:
+        <pre class="mono">winget install --id Insecure.Nmap -e</pre>
+        (Keep Npcap checked during setup, then restart your terminal and NetShield.)
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

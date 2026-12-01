@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Reports – {{ app_name }}{% endblock %}
+{% block page_heading %}Module 7: Vulnerability Reports (PDF &amp; CSV){% endblock %}
+
+{% block content %}
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Completed Assessments Ready for Export</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Scan ID</th>
+            <th>Target</th>
+            <th>Scan Type</th>
+            <th>Completed (UTC)</th>
+            <th>Summary</th>
+            <th>Download</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for scan in scans %}
+            <tr>
+              <td class="mono">#{{ scan.id }}</td>
+              <td class="mono">{{ scan.normalized_target }}</td>
+              <td>{{ scan.scan_type }}</td>
+              <td class="mono">{{ scan.completed_at or scan.started_at }}</td>
+              <td class="mono">
+                Hosts: {{ scan.summary.get('active_hosts', 0) }} |
+                Open Ports: {{ scan.summary.get('open_ports', 0) }} |
+                Findings: {{ scan.summary.get('total_findings', 0) }}
+              </td>
+              <td>
+                <a class="btn btn-primary btn-sm" href="{{ url_for('download_pdf_report', scan_id=scan.id) }}">PDF Report</a>
+                <a class="btn btn-outline btn-sm" href="{{ url_for('download_csv_report', scan_id=scan.id) }}">CSV Export</a>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="muted">No completed scans available for export yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if selected_scan %}
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">Preview: Scan #{{ selected_scan.id }} ({{ selected_scan.normalized_target }})</h2>
+        <div>
+          <a class="btn btn-primary btn-sm" href="{{ url_for('download_pdf_report', scan_id=selected_scan.id) }}">Download PDF</a>
+          <a class="btn btn-outline btn-sm" href="{{ url_for('download_csv_report', scan_id=selected_scan.id) }}">Download CSV</a>
+        </div>
+      </div>
+      <p class="muted">
+        PDF includes Project Name, Scan Timestamps, Authorized Target Scope, Discovered Hosts,
+        Open Ports &amp; Services, CVE References, Severity Justifications, Evidence, and Remediation Steps.
+        CSV export includes CWE-1236 spreadsheet formula-injection protection.
+      </p>
+    </section>
+  {% endif %}
+{% endblock %}

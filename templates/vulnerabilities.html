@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Vulnerability Assessment – {{ app_name }}{% endblock %}
+{% block page_heading %}Module 4, 5 &amp; 8: Vulnerability Assessment &amp; Remediation{% endblock %}
+
+{% block content %}
+  {% with form_title="Run Full Vulnerability Assessment", next_page="vulnerabilities_page", preset_scan_type="full_vapt" %}
+    {% include "_scan_form.html" %}
+  {% endwith %}
+
+  {% set selected = metrics.selected_scan %}
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Findings &amp; Severity Classification</h2>
+      <div class="filter-pills">
+        {% for level in ['ALL', 'Critical', 'High', 'Medium', 'Low', 'Informational'] %}
+          <a class="filter-pill {% if severity_filter == level %}active{% endif %}"
+             href="{{ url_for('vulnerabilities_page', scan_id=(selected.id if selected else None), severity=level) }}">
+            {{ level }}
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if selected and selected.vulnerabilities %}
+      <div class="table-toolbar">
+        <input type="search" class="form-control search-input" data-table-search="vulnsTable" placeholder="Filter findings by CVE, service, host, or evidence...">
+      </div>
+
+      <div class="table-wrap">
+        <table id="vulnsTable">
+          <thead>
+            <tr>
+              <th>Severity</th>
+              <th>Confidence</th>
+              <th>Target / Service</th>
+              <th>Finding &amp; CVE</th>
+              <th>Justification &amp; Evidence</th>
+              <th>Remediation</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for v in selected.vulnerabilities %}
+              {% if severity_filter == 'ALL' or v.severity == severity_filter %}
+                <tr class="filterable-row" data-row-state="{{ v.severity }}" data-detail-row="rem-{{ v.id }}">
+                  <td>
+                    <span class="badge badge-{{ v.severity | lower }}">{{ v.severity }}</span>
+                    {% if v.cvss_score is not none %}
+                      <div class="muted mono">CVSS {{ v.cvss_score }}</div>
+                    {% endif %}
+                  </td>
+                  <td><span class="badge badge-informational">{{ v.confidence }}</span></td>
+                  <td class="mono">
+                    {{ v.ip_address }}{% if v.port_number %}:{{ v.port_number }}/{{ v.protocol }}{% endif %}
+                    <div class="muted">{{ v.service_name }} {{ v.detected_version }}</div>
+                  </td>
+                  <td>
+                    <strong>{{ v.title }}</strong>
+                    {% if v.cve_id %}
+                      <div class="mono">{{ v.cve_id }}</div>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <div>{{ v.severity_reason }}</div>
+                    <div class="mono muted">Evidence: {{ v.evidence }}</div>
+                  </td>
+                  <td>
+                    <button type="button" class="btn btn-outline btn-sm toggle-remediation-btn"
+                            data-target="rem-{{ v.id }}">View Remediation</button>
+                  </td>
+                </tr>
+                <tr id="rem-{{ v.id }}" class="hidden">
+                  <td colspan="6">
+                    <div class="remediation-box">
+                      <div class="card-header">
+                        <strong>Remediation Playbook: {{ v.title }}</strong>
+                        <button type="button" class="btn btn-outline btn-sm" data-copy-text="{{ v.remediation_steps }}">Copy Fix Steps</button>
+                      </div>
+                      <h4>What the Issue Means</h4>
+                      <p>{{ v.issue_meaning }}</p>
+                      <h4>Why It Is Dangerous</h4>
+                      <p>{{ v.why_dangerous }}</p>
+                      <h4>Potential Impact</h4>
+                      <p>{{ v.potential_impact }}</p>
+                      <h4>How to Fix (Administrator Steps)</h4>
+                      <pre class="mono">{{ v.remediation_steps }}</pre>
+                      <h4>How to Verify the Fix</h4>
+                      <p>{{ v.verification_steps }}</p>
+                      {% if v.reference_url %}
+                        <p class="muted mono">Reference: {{ v.reference_url }}</p>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+              {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">No vulnerability assessment findings yet. Run a Full Network VAPT scan above.</p>
+    {% endif %}
+  </section>
+{% endblock %}

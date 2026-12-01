@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Service Detection – {{ app_name }}{% endblock %}
+{% block page_heading %}Module 3: Service &amp; Version Detection{% endblock %}
+
+{% block content %}
+  {% with form_title="Detect Running Services &amp; Versions", next_page="services_page", preset_scan_type="service_detection" %}
+    {% include "_scan_form.html" %}
+  {% endwith %}
+
+  {% set selected = metrics.selected_scan %}
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Detected Services &amp; Banner Evidence</h2>
+      {% if selected %}
+        <span class="muted mono">Scan #{{ selected.id }} | Engine: {{ selected.engine_used }}</span>
+      {% endif %}
+    </div>
+
+    <div class="table-toolbar">
+      <input type="search" class="form-control search-input" data-table-search="servicesTable" placeholder="Search service, product, version, or banner...">
+    </div>
+
+    <div class="table-wrap">
+      <table id="servicesTable">
+        <thead>
+          <tr>
+            <th>Host : Port</th>
+            <th>Service</th>
+            <th>Product</th>
+            <th>Version</th>
+            <th>Banner / Evidence</th>
+            <th>Why Exposed Service Matters</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if selected and selected.ports %}
+            {% for p in selected.ports if p.state == 'open' %}
+              <tr class="filterable-row" data-row-state="{{ p.state }}">
+                <td class="mono">{{ p.ip_address }}:{{ p.port_number }}/{{ p.protocol }}</td>
+                <td><strong>{{ p.service_name or 'unknown' }}</strong></td>
+                <td>{{ p.product or '-' }}</td>
+                <td class="mono">{{ p.version or '-' }}</td>
+                <td class="mono muted">{{ p.banner or p.extra_info or '-' }}</td>
+                <td class="muted">{{ p.risk_note }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="6" class="muted">No open services detected in the selected scan.</td></tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="6" class="muted">Run Service Detection or Full VAPT to inspect running services.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

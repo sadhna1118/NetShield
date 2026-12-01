@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Network Discovery – {{ app_name }}{% endblock %}
+{% block page_heading %}Module 1: Network Discovery{% endblock %}
+
+{% block content %}
+  {% with form_title="Discover Active Lab Hosts", next_page="discovery_page", preset_scan_type="discovery" %}
+    {% include "_scan_form.html" %}
+  {% endwith %}
+
+  {% set selected = metrics.selected_scan %}
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Discovered Devices</h2>
+      {% if selected %}
+        <span class="muted mono">Scan #{{ selected.id }} | Target: {{ selected.normalized_target }} | Engine: {{ selected.engine_used }}</span>
+      {% endif %}
+    </div>
+
+    <div class="table-toolbar">
+      <input type="search" class="form-control search-input" data-table-search="hostsTable" placeholder="Filter by IP, hostname, MAC, or vendor...">
+    </div>
+
+    <div class="table-wrap">
+      <table id="hostsTable">
+        <thead>
+          <tr>
+            <th>IP Address</th>
+            <th>Hostname</th>
+            <th>Status</th>
+            <th>MAC Address</th>
+            <th>Vendor / Interface</th>
+            <th>Latency (ms)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if selected and selected.hosts %}
+            {% for host in selected.hosts %}
+              <tr class="filterable-row" data-row-state="{{ host.status }}">
+                <td class="mono">{{ host.ip_address }}</td>
+                <td>{{ host.hostname or '-' }}</td>
+                <td><span class="badge badge-open">{{ host.status }}</span></td>
+                <td class="mono">{{ host.mac_address or '-' }}</td>
+                <td>{{ host.vendor or '-' }}</td>
+                <td>{{ host.latency_ms if host.latency_ms is not none else '-' }}</td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="6" class="muted">Run a Network Discovery or Full VAPT scan to view active devices.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}
